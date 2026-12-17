@@ -52,3 +52,25 @@ Both modes run natively on CrownFold’s upgraded Rust engine. Classic is not a 
 - **Runtime switch:** make presentation changes immediate, and reconcile rules and AI at the next safe simulation tick without requiring the player to leave the mission. Preserve a reversible checkpoint and define explicit mappings for mode-specific entities and orders; no lost units, progress or save corruption. Maintain independent campaign slots, and test Classic → Enhanced → Classic against the same mission state.
 
 Classic and Enhanced are design targets, not implemented features.
+
+## Required classic lineup and expansions
+
+The coverage below is committed roadmap scope, not a list of optional stretch goals. Sequence implementation by readiness: begin with the existing first campaign targets, then add the remaining entries. A later delivery wave does not remove a title from scope. This table names the full lineup explicitly so “full campaigns” includes the expansions rather than only the base games.
+
+| Family | Required campaign and mission coverage |
+| --- | --- |
+| Tiberium | **Command & Conquer: Tiberian Dawn** and **The Covert Operations**; **Tiberian Sun** and **Firestorm**; **Command & Conquer 3: Tiberium Wars** and **Kane’s Wrath**; **Command & Conquer 4: Tiberian Twilight**. |
+| Red Alert | **Red Alert**, **Counterstrike**, and **The Aftermath**; **Red Alert 2** and **Yuri’s Revenge**; **Red Alert 3** and **Uprising**. |
+| Generals | **Command & Conquer: Generals** and **Zero Hour**, including the separately qualified Generals Challenge. |
+| Renegade | **Command & Conquer: Renegade** is required as its original style of campaign. Reuse suitable CrownFold third-person systems; do not silently turn it into an RTS or count an RTS skirmish as coverage. |
+| Dune | **Dune 2000** is a required separate classic track. Evaluate [OpenRA’s Dune 2000 support](https://www.openra.net/about/) and its [engine source](https://github.com/OpenRA/OpenRA) before building a new importer or rules implementation. Dune is a separate rights and content inventory, not part of the EA C&C collection. |
+
+Use [EA’s Ultimate Collection lineup](https://news.ea.com/press-releases/press-releases-details/2012/EA-Gives-Strategy-Fans-the-Ultimate-Gift-with-the-17-Game-Compilation-Command--Conquer-The-Ultimate-Collection/default.aspx) as the base PC C&C and expansion inventory. Track each campaign, bonus mission, expansion mode and edition explicitly. Record original mission and AI verification separately from the Defilade-inspired Enhanced mode. During development, use authorized local installations to build and test imports; public builds default to player-provided original data where redistribution rights are not established.
+
+### Westwood Dune RTS track
+
+The Dune track covers all three Westwood-lineage RTS titles, each as required scope: **Dune II: The Building of a Dynasty** (also known as **Battle for Arrakis**), **Dune 2000**, and **Emperor: Battle for Dune**. Preserve each title’s campaigns, factions, original rules and Classic AI. Dune 2000 is the first integration candidate, not a substitute for the other two. The separate Cryo Dune game is not part of the Westwood RTS track.
+
+- **Dune II:** evaluate [OpenDUNE](https://github.com/OpenDUNE/OpenDUNE) for recreation and format reference, and [Dune Dynasty](https://github.com/gameflorist/dunedynasty) for modernized behavior and preservation work.
+- **Dune 2000:** evaluate [OpenRA](https://github.com/OpenRA/OpenRA) first; validate campaign and asset compatibility instead of assuming it.
+- **Emperor: Battle for Dune:** evaluate [CorrinoEngine](https://github.com/cookgreen/CorrinoEngine) as an early compatibility candidate; do not assume complete campaigns, 3D feature parity, or redistribution rights.
