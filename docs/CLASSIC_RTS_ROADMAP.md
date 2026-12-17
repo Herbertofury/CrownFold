@@ -42,3 +42,13 @@ Prefer a reusable, licensed implementation over rebuilding an importer, simulati
 - Use [Defilade](https://defiladerts.com/) as a behavior benchmark for squad autonomy, cover reactions and readable tactical decisions. It is a reference for original CrownFold gameplay, not a code or asset donor.
 
 **Status:** documentation only. No sources have been vendored, no commercial content is bundled, and campaign implementation has not begun.
+
+## Classic ↔ Enhanced: switch during play
+
+Both modes run natively on CrownFold’s upgraded Rust engine. Classic is not a separate install or the original executable: it is a faithful compatibility profile on the same engine. Players can switch from Classic to Enhanced and back at any time, including during a campaign mission. Keep the current mission, objective state and player progress; returning to Classic must not silently retain Enhanced-only behavior.
+
+- **Classic:** reproduce each original campaign's presentation, sounds, controls, faction rules, simulation timing, AI behavior and mission outcomes as closely as verifiable. Check against the original releases with licensed or player-provided content where required.
+- **CrownFold Enhanced:** keep the full original campaign playable on the same engine, and add optional agent-assisted command, more autonomous squads, and Defilade-inspired reactions to danger, cover and rescue opportunities. Keep new orders legible and overridable. The expanded commander roster also belongs in CrownFold’s own modes.
+- **Runtime switch:** make presentation changes immediate, and reconcile rules and AI at the next safe simulation tick without requiring the player to leave the mission. Preserve a reversible checkpoint and define explicit mappings for mode-specific entities and orders; no lost units, progress or save corruption. Maintain independent campaign slots, and test Classic → Enhanced → Classic against the same mission state.
+
+Classic and Enhanced are design targets, not implemented features.
