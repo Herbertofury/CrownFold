@@ -1,9 +1,10 @@
 // Read-only source-derived exchange manifest for CrownFold issue #37.
 // No deck/hand engine, game runtime, asset or consumer-acceptance claim.
 import {execFileSync} from 'node:child_process';
-import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {readFileSync,lstatSync,realpathSync} from 'node:fs';
+import path from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
-import {COMMANDER_HERITAGES,LOST_TECH,WEAVE_SYNERGIES,WAR_POWERS,MAX_WEAVE_SLOTS,makeLineage,migrateLineage} from '../src/lineage.mjs';
 
 const HEX40=/^[0-9a-f]{40}$/;
 const ID=/^[a-z0-9]+(?:[._:-][a-z0-9]+)*$/;
@@ -11,7 +12,8 @@ const SCHEMA='https://github.com/Herbertofury/Athena/blob/8067487a3f83d1a6a89a4c
 const CONTRACT='crownfold.lineage.v1';
 const rows=catalog=>Object.entries(catalog).map(([id,row])=>({...row,id}));
 
-export function buildLineageExchange({commit,sourceBlob,version,license}){
+export function buildLineageExchange({commit,sourceBlob,version,license},lineage){
+ const {COMMANDER_HERITAGES,LOST_TECH,WEAVE_SYNERGIES,WAR_POWERS,MAX_WEAVE_SLOTS,makeLineage,migrateLineage}=lineage;
  if(typeof commit!=='string'||typeof sourceBlob!=='string'||!HEX40.test(commit)||!HEX40.test(sourceBlob))throw new Error('Exact Git commit and lineage blob IDs are required');
  if(typeof version!=='string'||!/^\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?$/.test(version)||typeof license!=='string'||!license.trim())throw new Error('Package version and declared code license are required');
  const technologies=rows(LOST_TECH),weaves=WEAVE_SYNERGIES.map(row=>({...row})),heritages=rows(COMMANDER_HERITAGES),powers=rows(WAR_POWERS);
@@ -46,19 +48,52 @@ export function buildLineageExchange({commit,sourceBlob,version,license}){
  };
 }
 
-function git(args){return execFileSync('git',args,{cwd:fileURLToPath(new URL('..',import.meta.url)),encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();}
-export function readVerifiedLineageExchange(){
- // Fail closed if the checked-out source, package metadata or exporter differs
- // from tracked HEAD. Git applies its ordinary text normalization on compare.
- const source='src/lineage.mjs',metadata='package.json',exporter='scripts/export-lineage-contract.mjs';
- git(['diff','--quiet','HEAD','--',source,metadata,exporter]);
- const commit=git(['rev-parse','HEAD']),sourceBlob=git(['rev-parse','HEAD:'+source]);
- git(['rev-parse','HEAD:'+metadata]);git(['rev-parse','HEAD:'+exporter]);
- const {version,license}=JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8'));
- return buildLineageExchange({commit,sourceBlob,version,license});
+// Repository identity is derived from this script, never an ambient GIT_DIR,
+// alternate index/object store or caller-selected worktree. This is a normal
+// source-checkout integrity check, not a hostile filesystem/TOCTOU sandbox.
+const GIT_ENV=Object.fromEntries(Object.entries(process.env).filter(([key])=>!key.toUpperCase().startsWith('GIT_')));
+Object.assign(GIT_ENV,{GIT_TERMINAL_PROMPT:'0',GIT_OPTIONAL_LOCKS:'0',GIT_NO_REPLACE_OBJECTS:'1'});
+function git(root,args){return execFileSync('git',args,{cwd:root,env:GIT_ENV,stdio:['ignore','pipe','pipe']});}
+function gitText(root,args){return git(root,args).toString('utf8').trim();}
+function gitBlobHash(bytes){return createHash('sha1').update(Buffer.from(`blob ${bytes.length}\0`)).update(bytes).digest('hex');}
+
+// Accept actual blob bytes, or only their uniform LF->CRLF checkout form.
+// Do not use index flags, diff status, executable clean filters or arbitrary
+// text normalization as proof of the checked-out bytes.
+export function matchesTrackedText(working,tracked){
+ if(!Buffer.isBuffer(working)||!Buffer.isBuffer(tracked))return false;
+ if(working.equals(tracked))return true;
+ if(tracked.includes(13)||tracked.includes(0))return false;
+ const text=tracked.toString('utf8');
+ if(!Buffer.from(text,'utf8').equals(tracked))return false;
+ return working.equals(Buffer.from(text.replaceAll('\n','\r\n'),'utf8'));
+}
+function verifiedBlob(root,commit,relative){
+ const blob=gitText(root,['rev-parse',`${commit}:${relative}`]);
+ if(!HEX40.test(blob))throw new Error('Invalid tracked blob identity: '+relative);
+ const tracked=git(root,['cat-file','blob',blob]);
+ if(gitBlobHash(tracked)!==blob)throw new Error('Tracked Git blob hash mismatch: '+relative);
+ const file=path.join(root,relative);
+ if(!lstatSync(file).isFile()||!matchesTrackedText(readFileSync(file),tracked))throw new Error('Working file differs from tracked blob: '+relative);
+ return {blob,tracked};
+}
+export async function readVerifiedLineageExchange(){
+ const root=realpathSync(fileURLToPath(new URL('..',import.meta.url)));
+ const top=realpathSync(gitText(root,['rev-parse','--show-toplevel']));
+ if(top!==root)throw new Error('Git top-level does not match exporter checkout');
+ const commit=gitText(root,['rev-parse','HEAD']);
+ if(!HEX40.test(commit))throw new Error('Invalid Git commit identity');
+ const source=verifiedBlob(root,commit,'src/lineage.mjs');
+ const metadata=verifiedBlob(root,commit,'package.json');
+ verifiedBlob(root,commit,'scripts/export-lineage-contract.mjs');
+ // Import only after normal checkout identity verification. This does not
+ // protect against a concurrent write between the check and the import.
+ const lineage=await import('../src/lineage.mjs');
+ const {version,license}=JSON.parse(metadata.tracked.toString('utf8'));
+ return buildLineageExchange({commit,sourceBlob:source.blob,version,license},lineage);
 }
 
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
- try{process.stdout.write(JSON.stringify(readVerifiedLineageExchange(),null,2)+'\n');}
+ try{process.stdout.write(JSON.stringify(await readVerifiedLineageExchange(),null,2)+'\n');}
  catch(error){console.error('Lineage exchange refused: '+error.message);process.exitCode=1;}
 }
