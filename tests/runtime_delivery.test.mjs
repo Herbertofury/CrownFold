@@ -31,3 +31,12 @@ test('offline artifact includes every module dependency and embedded Rust runtim
  assert.ok(imports['riftfront-rust-tactics-data']);assert.ok(imports['riftfront-battlefield-js']);
  assert.ok(!html.includes('src="src/game.mjs"'));assert.match(html,/id="tactics-runtime"/);
 });
+
+test('malformed request targets return 400 without interrupting subsequent requests',async()=>{
+ for(const method of ['GET','HEAD'])for(const url of ['//','http://[']){
+  const result=await request(url,method);assert.equal(result.status,400,url);assert.match(result.headers['content-type'],/text\/plain/);
+ }
+ assert.equal((await request('/missing')).status,404);
+ assert.equal((await request('/src/game.mjs')).status,200);
+ assert.equal((await request('/src/game.mjs','HEAD')).body,null);
+});
